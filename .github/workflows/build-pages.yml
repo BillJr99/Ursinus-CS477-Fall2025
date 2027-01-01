@@ -5,7 +5,10 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - gh-pages  
+      - gh-pages
+  # Build the site on a pull request too, so the PR carries a real check. The
+  # deploy job below is skipped, so a pull request publishes nothing.
+  pull_request:
 
 # Serialize the whole run so a newer build starts only after the previous
 # Pages deployment settles (avoids 'due to in progress deployment').
@@ -47,6 +50,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: build
+    if: github.event_name != 'pull_request'
     permissions:
       contents: read
       pages: write
