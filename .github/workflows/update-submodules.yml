@@ -26,7 +26,9 @@ jobs:
       - name: Checkout submodules
         run: |
           git submodule update --init --recursive
-          git submodule update --remote --merge
+          # _layouts is pinned: a finished semester keeps the syllabus layout its
+          # students had, so the remote update leaves it at the committed pointer.
+          git submodule update --remote --merge -- $(git config -f .gitmodules --get-regexp path | awk '{print $2}' | grep -vx _layouts)
       - name: Commit and push changes
         run: |
           if git diff --quiet && git diff --cached --quiet; then
