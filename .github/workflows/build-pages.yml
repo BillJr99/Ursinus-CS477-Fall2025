@@ -7,6 +7,12 @@ on:
     branches:
       - gh-pages  
 
+# Serialize the whole run so a newer build starts only after the previous
+# Pages deployment settles (avoids 'due to in progress deployment').
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
