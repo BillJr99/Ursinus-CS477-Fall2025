@@ -26,9 +26,15 @@ jobs:
       - name: Checkout submodules
         run: |
           git submodule update --init --recursive
-          # _layouts is pinned: a finished semester keeps the syllabus layout its
-          # students had, so the remote update leaves it at the committed pointer.
-          git submodule update --remote --merge -- $(git config -f .gitmodules --get-regexp path | awk '{print $2}' | grep -vx _layouts)
+          # Take the paths from the tree, not .gitmodules: .gitmodules names
+          # _pages/Exercises, which this tree does not have, and git then fails
+          # with "pathspec '_pages/Exercises' did not match any file(s) known to
+          # git". _layouts stays out of the update so a finished semester keeps the
+          # syllabus layout its students had.
+          SUBMODULE_PATHS=$(git ls-files -s | awk '$1=="160000"{print $4}' | grep -vx _layouts || true)
+          if [ -n "$SUBMODULE_PATHS" ]; then
+            git submodule update --remote --merge -- $SUBMODULE_PATHS
+          fi
       - name: Commit and push changes
         run: |
           if git diff --quiet && git diff --cached --quiet; then
