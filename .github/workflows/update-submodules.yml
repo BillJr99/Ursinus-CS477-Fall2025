@@ -1,26 +1,49 @@
 name: Update submodules
 
-# Controls when the action will run.
+# Run only on the published branch and serialize: two runs each committing a
+# submodule bump used to race, and the second push was rejected non-fast-forward.
 on:
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
   push:
-  pull_request:
+    branches:
+      - gh-pages
+
+concurrency:
+  group: update-submodules-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  # This workflow contains a single job called "update"
   update:
+    name: Update submodules
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: true
       - name: Checkout submodules
         run: |
           git submodule update --init --recursive
-          git submodule update --remote --merge          
-      - name: Commit changes
-        uses: stefanzweifel/git-auto-commit-action@v4
-        with:
-          file_pattern: "*"
-          commit_message: "Update submodules from parent"          
+          # _layouts is pinned: a finished semester keeps the syllabus layout its
+          # students had, so the remote update leaves it at the committed pointer.
+          git submodule update --remote --merge -- $(git config -f .gitmodules --get-regexp path | awk '{print $2}' | grep -vx _layouts)
+      - name: Commit and push changes
+        run: |
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No submodule changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update submodules from parent"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin gh-pages && git push origin HEAD:gh-pages; then
+              exit 0
+            fi
+            echo "push attempt $attempt failed; retrying"
+            sleep 5
+          done
+          exit 1
